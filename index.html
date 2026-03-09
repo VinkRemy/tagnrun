@@ -1,14 +1,13 @@
 <!DOCTYPE html>
 <html>
 <head>
-
 <title>Route Tracker</title>
 
 <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
 
 <style>
 body{
-font-family: Arial;
+font-family:Arial;
 text-align:center;
 }
 
@@ -32,6 +31,7 @@ font-size:16px;
 
 <button onclick="startTracking()">Start</button>
 <button onclick="stopTracking()">Stop</button>
+<button onclick="resetRoute()">Reset</button>
 
 <p>Afstand: <span id="distance">0</span> meter</p>
 
@@ -41,25 +41,26 @@ font-size:16px;
 
 <script>
 
-let map = L.map('map').setView([52.1561,5.3878], 13);
+let map = L.map('map').setView([52.15,5.38], 13);
 
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
 maxZoom:19
 }).addTo(map);
 
 let routeLine = L.polyline([], {color:'red'}).addTo(map);
+let marker = L.marker([52.15,5.38]).addTo(map);
 
 let watchId;
-let lastPosition = null;
+let lastPoint = null;
 let totalDistance = 0;
 let points = [];
 
 function startTracking(){
 
-watchId = navigator.geolocation.watchPosition(updatePosition,{
+watchId = navigator.geolocation.watchPosition(updatePosition,error,{
 enableHighAccuracy:true,
 maximumAge:0,
-timeout:5000
+timeout:10000
 });
 
 }
@@ -68,37 +69,69 @@ function stopTracking(){
 navigator.geolocation.clearWatch(watchId);
 }
 
+function resetRoute(){
+
+points = [];
+routeLine.setLatLngs(points);
+
+lastPoint = null;
+totalDistance = 0;
+
+document.getElementById("distance").innerText = 0;
+
+}
+
 function updatePosition(position){
 
 let lat = position.coords.latitude;
 let lon = position.coords.longitude;
+let accuracy = position.coords.accuracy;
 
-let newPoint = [lat,lon];
+if(accuracy > 30){
+return;
+}
 
-map.setView(newPoint,17);
+let point = [lat,lon];
 
-points.push(newPoint);
-routeLine.setLatLngs(points);
+marker.setLatLng(point);
 
-if(lastPosition){
+if(points.length === 0){
+map.setView(point,17);
+}
 
-let distance = getDistance(
-lastPosition[0],
-lastPosition[1],
+if(lastPoint){
+
+let dist = getDistance(
+lastPoint[0],
+lastPoint[1],
 lat,
 lon
 );
 
-if(distance > 5){   // filter GPS ruis
-totalDistance += distance;
+if(dist < 3){
+return;
 }
 
+if(dist > 100){
+return;
 }
 
-lastPosition = newPoint;
+totalDistance += dist;
 
-document.getElementById("distance").innerText = Math.round(totalDistance);
+}
 
+points.push(point);
+routeLine.setLatLngs(points);
+
+lastPoint = point;
+
+document.getElementById("distance").innerText =
+Math.round(totalDistance);
+
+}
+
+function error(err){
+console.log(err);
 }
 
 function getDistance(lat1, lon1, lat2, lon2){
