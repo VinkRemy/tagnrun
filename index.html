@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<title>Route Tracker</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+
+<style>
+body{
+font-family: Arial;
+text-align:center;
+}
+
+#map{
+height:500px;
+margin-top:10px;
+}
+
+button{
+padding:10px 20px;
+margin:5px;
+font-size:16px;
+}
+</style>
+
+</head>
+
+<body>
+
+<h2>Route Tracker</h2>
+
+<button onclick="startTracking()">Start</button>
+<button onclick="stopTracking()">Stop</button>
+
+<p>Afstand: <span id="distance">0</span> meter</p>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<script>
+
+let map = L.map('map').setView([52.1561,5.3878], 13);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+maxZoom:19
+}).addTo(map);
+
+let routeLine = L.polyline([], {color:'red'}).addTo(map);
+
+let watchId;
+let lastPosition = null;
+let totalDistance = 0;
+let points = [];
+
+function startTracking(){
+
+watchId = navigator.geolocation.watchPosition(updatePosition,{
+enableHighAccuracy:true,
+maximumAge:0,
+timeout:5000
+});
+
+}
+
+function stopTracking(){
+navigator.geolocation.clearWatch(watchId);
+}
+
+function updatePosition(position){
+
+let lat = position.coords.latitude;
+let lon = position.coords.longitude;
+
+let newPoint = [lat,lon];
+
+map.setView(newPoint,17);
+
+points.push(newPoint);
+routeLine.setLatLngs(points);
+
+if(lastPosition){
+
+let distance = getDistance(
+lastPosition[0],
+lastPosition[1],
+lat,
+lon
+);
+
+if(distance > 5){   // filter GPS ruis
+totalDistance += distance;
+}
+
+}
+
+lastPosition = newPoint;
+
+document.getElementById("distance").innerText = Math.round(totalDistance);
+
+}
+
+function getDistance(lat1, lon1, lat2, lon2){
+
+const R = 6371000;
+
+let dLat = (lat2-lat1)*Math.PI/180;
+let dLon = (lon2-lon1)*Math.PI/180;
+
+let a =
+Math.sin(dLat/2)*Math.sin(dLat/2) +
+Math.cos(lat1*Math.PI/180) *
+Math.cos(lat2*Math.PI/180) *
+Math.sin(dLon/2)*Math.sin(dLon/2);
+
+let c = 2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+
+return R*c;
+
+}
+
+</script>
+
+</body>
+</html>
